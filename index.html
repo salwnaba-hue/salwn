@@ -145,7 +145,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:36px 0 100px}
 </div>
 <div class="cta"><a class="btn alt" href="https://maps.app.goo.gl/BP6aqFoXcm2BT26R8?g_st=aw">افتح الموقع على الخريطة</a></div>
 </section>
-<footer>إدارة إباء كحول</footer>
+<footer>إدارة إباء بسام كحول</footer>
 </main>
 <a class="float" href="https://wa.me/963935155631">واتساب</a>
 
@@ -160,7 +160,7 @@ var S=[["قص الشعر","cut","قصّات كلاسيكية وعصرية تنا
 var L=document.getElementById('list');
 S.forEach(function(s){
  var c=document.createElement('div');c.className='card';
- var msg=encodeURIComponent('السلام عليكم، بدي أحجز موعد: '+s[0]);
+ var msg=encodeURIComponent('مرحبا بك بصالون كحول، بدي أحجز موعد: '+s[0]);
  c.innerHTML='<button aria-expanded="false"><span class="ico"><svg><use href="#i-'+s[1]+'"/></svg></span>'+s[0]+'<span class="chev">▾</span></button><div class="more"><div><p>'+s[2]+'</p><a class="btn main" href="https://wa.me/963935155631?text='+msg+'">احجز هذه الخدمة</a></div></div>';
  var b=c.querySelector('button');
  b.onclick=function(){var o=c.classList.toggle('open');b.setAttribute('aria-expanded',o)};

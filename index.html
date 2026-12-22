@@ -179,6 +179,7 @@ footer{text-align:center;color:var(--mute);font-size:14px;padding:36px 0 100px}
 </main>
 <a class="float" href="https://wa.me/963935155631">واتساب</a>
 
+<script src="config.js"></script>
 <script>
 var S=[["قص الشعر","cut","قصّات كلاسيكية وعصرية تناسب شكل وجهك."],
 ["تسريحات عصرية مميزة","style","تسريحات تواكب الموضة لليوم العادي وللمناسبات."],
@@ -196,6 +197,31 @@ S.forEach(function(s){
  b.onclick=function(){var o=c.classList.toggle('open');b.setAttribute('aria-expanded',o)};
  L.appendChild(c);
 });
+/* tracking (Firestore REST) */
+(function(){
+var c=window.EBAA_FB;if(!c||!c.apiKey||!c.projectId)return;
+try{if(localStorage.getItem('eb_off'))return}catch(e){}
+var base='https://firestore.googleapis.com/v1/projects/'+c.projectId+'/databases/(default)/documents/';
+function dayKey(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Damascus'}).format(new Date())}
+function put(col,o){try{var f={};for(var k in o){var v=o[k];f[k]=(typeof v==='number')?{integerValue:String(v)}:{stringValue:String(v)}}
+f.ts={timestampValue:new Date().toISOString()};
+fetch(base+col+'?key='+encodeURIComponent(c.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:f}),keepalive:true}).catch(function(){})}catch(e){}}
+window.ebPut=put;window.ebDay=dayKey;
+try{
+ if(!sessionStorage.getItem('eb_s')){
+  sessionStorage.setItem('eb_s','1');
+  var id=localStorage.getItem('eb_vid'),nw=0;
+  if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('eb_vid',id);nw=1}
+  var rf='';try{rf=document.referrer?new URL(document.referrer).host:''}catch(e){}
+  put('visits',{vid:id,day:dayKey(),dev:/Mobi|Android|iPhone/i.test(navigator.userAgent)?'mobile':'desktop',ref:rf,isNew:nw});
+ }
+}catch(e){}
+document.addEventListener('click',function(e){
+ var a=e.target.closest('a');if(!a)return;var h=a.getAttribute('href')||'',t='';
+ if(h.indexOf('tel:')===0)t='call';else if(h.indexOf('wa.me')>-1)t='whatsapp';else if(h.indexOf('maps.app.goo.gl')>-1)t='map';
+ if(t)put('events',{type:t,day:dayKey()});
+});
+})();
 /* booking */
 (function(){
 var bs=document.getElementById('bs'),bd=document.getElementById('bd'),bt=document.getElementById('bt'),bn=document.getElementById('bn'),go=document.getElementById('bgo'),sm=document.getElementById('bsum');
@@ -224,6 +250,7 @@ for(var i=0;i<7;i++){(function(i){
 })(i)}
 bt.innerHTML='<p class="hint">اختر اليوم أولاً لتظهر الأوقات.</p>';
 bs.onchange=upd;bn.oninput=upd;upd();
+go.addEventListener('click',function(){if(go.getAttribute('aria-disabled')==='true'||!window.ebPut)return;window.ebPut('bookings',{service:bs.value,date:full(day),dayKey:days[day].toISOString().slice(0,10),time:tl(tm),tmin:tm,name:bn.value.trim().slice(0,60),status:'new'})});
 document.addEventListener('click',function(e){var a=e.target.closest('[data-svc]');if(a){bs.value=a.getAttribute('data-svc');upd()}});
 })();
 /* menu */

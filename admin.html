@@ -164,7 +164,7 @@ async function load(){
     });
     $('upd').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-u-nu-latn',{timeStyle:'short'});
   }catch(x){
-    $('upd').textContent='تعذّر جلب البيانات. تأكد أن حسابك هو حساب الإدارة وأن قواعد Firestore مضبوطة.';
+    console.error(x);$('upd').textContent='تعذّر جلب البيانات (رمز الخطأ: '+(x.code||x.message)+'). تأكد أن حسابك هو حساب الإدارة وأن قواعد Firestore مضبوطة.';
   }
 }
 }

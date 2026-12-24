@@ -43,6 +43,11 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .err{color:#f0907f;margin:0 0 10px}
 .mute{color:var(--mute)}
+.gal{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+@media(min-width:620px){.gal{grid-template-columns:repeat(3,1fr)}}
+.gi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.gi img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.gi input{margin:0}
 </style>
 </head>
 <body>
@@ -73,6 +78,14 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 <div class="panel" id="det"></div>
 <h2>طلبات الحجز</h2>
 <div id="bks"></div>
+<h2>معرض الصور</h2>
+<div class="panel">
+<p class="mute" style="margin-top:0">اختر صوراً من جوالك، وبتنضغط وبتنرفع تلقائياً وبتظهر بقسم «أعمالنا» بالموقع. الحد الأقصى 24 صورة.</p>
+<input type="file" id="gf" accept="image/*" multiple>
+<p class="mute" id="gst" style="margin-bottom:0"></p>
+</div>
+<p class="mute" id="gct"></p>
+<div class="gal" id="gl"></div>
 </section>
 </main>
 
@@ -80,7 +93,7 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,query,where,orderBy,limit,getDocs,doc,updateDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,query,where,orderBy,limit,getDocs,doc,updateDoc,deleteDoc,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const $=id=>document.getElementById(id), C=window.EBAA_FB||{};
 const NF=new Intl.NumberFormat('ar-u-nu-latn');
 function showErr(t){const e=$('er');e.textContent=t;e.hidden=false}
@@ -109,6 +122,7 @@ onAuthStateChanged(auth,u=>{
 });
 
 async function load(){
+  loadGallery();
   $('upd').textContent='جاري التحديث...';
   try{
     const from=dk(29);
@@ -166,6 +180,54 @@ async function load(){
   }catch(x){
     console.error(x);$('upd').textContent='تعذّر جلب البيانات (رمز الخطأ: '+(x.code||x.message)+'). تأكد أن حسابك هو حساب الإدارة وأن قواعد Firestore مضبوطة.';
   }
+}
+
+let galCount=0;
+function shrink(file){return new Promise((res,rej)=>{
+  const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{URL.revokeObjectURL(u);let m=900,q=0.72,out='';
+    for(let t=0;t<7;t++){
+      const s=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      out=c.toDataURL('image/jpeg',q);
+      if(out.length<300000)break;
+      m*=0.85;q=Math.max(0.5,q-0.06);
+    }
+    res(out)};
+  im.onerror=()=>rej(new Error('تعذّر قراءة الصورة'));
+  im.src=u;
+})}
+$('gf').onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;
+  const st=$('gst');
+  if(galCount+fs.length>24){st.textContent='الحد الأقصى 24 صورة. احذف بعض الصور أو اختر أقل.';e.target.value='';return}
+  let n=0;
+  for(const f of fs){
+    st.textContent='جاري رفع الصورة '+(++n)+' من '+fs.length+'...';
+    try{
+      const img=await shrink(f);
+      await addDoc(collection(db,'gallery'),{img,cap:'',order:Date.now()+n,ts:serverTimestamp()});
+    }catch(x){st.textContent='تعذّر رفع صورة ('+(x.code||x.message)+')';e.target.value='';loadGallery();return}
+  }
+  e.target.value='';st.textContent='تم الرفع.';loadGallery();
+};
+async function loadGallery(){
+  try{
+    const s=await getDocs(collection(db,'gallery'));
+    const box=$('gl');box.textContent='';
+    const arr=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.order||0)-(a.order||0));
+    galCount=arr.length;
+    $('gct').textContent=arr.length?('عدد الصور: '+arr.length):'ما في صور بعد.';
+    arr.forEach(g=>{
+      const c=el('div','gi'),im=el('img');im.src=g.img;im.alt=g.cap||'';
+      const t=el('input');t.type='text';t.placeholder='وصف (اختياري)';t.value=g.cap||'';t.maxLength=80;
+      t.onchange=()=>updateDoc(doc(db,'gallery',g.id),{cap:t.value.trim()});
+      const b=el('button','btn alt sm','حذف');
+      b.onclick=async()=>{if(confirm('حذف هذه الصورة؟')){await deleteDoc(doc(db,'gallery',g.id));loadGallery()}};
+      c.append(im,t,b);box.append(c);
+    });
+  }catch(x){$('gct').textContent='تعذّر جلب الصور ('+(x.code||x.message)+').'}
 }
 }
 </script>

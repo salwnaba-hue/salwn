@@ -48,6 +48,12 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 .gi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px}
 .gi img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
 .gi input{margin:0}
+select{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px solid var(--line);background:#0a0907;color:var(--text);font:inherit}
+.chk{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.chk label{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin:0;color:var(--text);font-weight:400}
+.chk input{width:auto;margin:0}
+.panel label{display:block;color:var(--gold2);margin-top:8px;font-weight:700}
+.row input{margin:0}
 </style>
 </head>
 <body>
@@ -86,6 +92,40 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 </div>
 <p class="mute" id="gct"></p>
 <div class="gal" id="gl"></div>
+
+<h2>العروض والإعدادات</h2>
+<div class="panel">
+<label for="so">نص العرض (بيظهر بشريط أعلى الموقع، اتركه فاضي لإخفائه)</label><input id="so" type="text" maxlength="120">
+<label for="sr">رابط تقييم الصالون على خرائط غوغل (اختياري)</label><input id="sr" type="url" placeholder="https://...">
+<label>أيام العطلة الأسبوعية</label>
+<div class="chk" id="sd"></div>
+<button class="btn sm" id="ssv">حفظ</button> <span class="mute" id="sst"></span>
+</div>
+
+<h2>الأسعار</h2>
+<div class="panel">
+<p class="mute" style="margin-top:0">اكتب السعر كما بدك يظهر (مثلاً 5000 ل.س). اتركه فاضي لإخفائه.</p>
+<div id="pl"></div>
+<button class="btn sm" id="psv" style="margin-top:12px">حفظ الأسعار</button> <span class="mute" id="pst"></span>
+</div>
+
+<h2>فريق العمل</h2>
+<div class="panel">
+<label for="tn">الاسم</label><input id="tn" type="text" maxlength="40">
+<label for="tr">الدور (اختياري، مثل: حلاق أول)</label><input id="tr" type="text" maxlength="40">
+<label for="tf">الصورة</label><input id="tf" type="file" accept="image/*">
+<button class="btn sm" id="tadd" style="margin-top:12px">إضافة</button> <span class="mute" id="tst"></span>
+</div>
+<div class="gal" id="tl"></div>
+
+<h2>إغلاق أيام أو أوقات</h2>
+<div class="panel">
+<label for="cd">التاريخ</label><input id="cd" type="date">
+<label for="ct">النوع</label><select id="ct"><option value="all">يوم كامل</option><option value="range">فترة محددة</option></select>
+<div id="cr" hidden><label for="cf">من</label><select id="cf"></select><label for="cu">إلى</label><select id="cu"></select></div>
+<button class="btn sm" id="cadd" style="margin-top:12px">إغلاق</button> <span class="mute" id="cst"></span>
+</div>
+<div id="cl" style="margin-top:12px"></div>
 </section>
 </main>
 
@@ -93,7 +133,7 @@ input{width:100%;padding:12px;margin:6px 0 12px;border-radius:8px;border:1px sol
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,query,where,orderBy,limit,getDocs,doc,updateDoc,deleteDoc,addDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,query,where,orderBy,limit,getDocs,doc,updateDoc,deleteDoc,addDoc,serverTimestamp,setDoc} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const $=id=>document.getElementById(id), C=window.EBAA_FB||{};
 const NF=new Intl.NumberFormat('ar-u-nu-latn');
 function showErr(t){const e=$('er');e.textContent=t;e.hidden=false}
@@ -122,7 +162,7 @@ onAuthStateChanged(auth,u=>{
 });
 
 async function load(){
-  loadGallery();
+  loadGallery();loadMore();
   $('upd').textContent='جاري التحديث...';
   try{
     const from=dk(29);
@@ -171,9 +211,9 @@ async function load(){
       c.append(h,el('div','m',(b.date||'')+' — '+(b.time||'')+(b.name?' — '+b.name:'')+(when?'  (وصل '+when+')':'')));
       const a=el('div','acts');
       const mk=(t,fn,alt)=>{const x=el('button','btn sm'+(alt?' alt':''),t);x.onclick=fn;a.append(x)};
-      mk('تأكيد',async()=>{await updateDoc(doc(db,'bookings',d.id),{status:'confirmed'});load()});
-      mk('إلغاء',async()=>{await updateDoc(doc(db,'bookings',d.id),{status:'cancelled'});load()},true);
-      mk('حذف',async()=>{if(confirm('حذف هذا الطلب؟')){await deleteDoc(doc(db,'bookings',d.id));load()}},true);
+      mk('تأكيد',async()=>{await updateDoc(doc(db,'bookings',d.id),{status:'confirmed'});if(b.dayKey&&b.tmin!=null)await setDoc(doc(db,'slots','b_'+d.id),{day:b.dayKey,tmin:b.tmin,manual:false});load()});
+      mk('إلغاء',async()=>{await updateDoc(doc(db,'bookings',d.id),{status:'cancelled'});await deleteDoc(doc(db,'slots','b_'+d.id));load()},true);
+      mk('حذف',async()=>{if(confirm('حذف هذا الطلب؟')){await deleteDoc(doc(db,'bookings',d.id));await deleteDoc(doc(db,'slots','b_'+d.id));load()}},true);
       c.append(a);box.append(c);
     });
     $('upd').textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-u-nu-latn',{timeStyle:'short'});
@@ -228,6 +268,81 @@ async function loadGallery(){
       c.append(im,t,b);box.append(c);
     });
   }catch(x){$('gct').textContent='تعذّر جلب الصور ('+(x.code||x.message)+').'}
+}
+
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const SN=["حلاقة شعر", "حلاقة ذقن", "حلاقة ذقن وشعر", "تسريحات عصرية مميزة", "سشوار", "صبغات", "زيوت شعر", "تنظيف بشرة", "حنة"];
+function tl(m){const h=Math.floor(m/60),mm=m%60;return (h>12?h-12:h)+':'+(mm?'30':'00')+' '+(h<12?'ص':'م')}
+const sd=$('sd');
+DAYS.forEach((n,i)=>{const l=el('label'),c=document.createElement('input');c.type='checkbox';c.value=i;l.append(c,document.createTextNode(n));sd.append(l)});
+for(let m=600;m<=1320;m+=30){[$('cf'),$('cu')].forEach((s,k)=>{if(k===0&&m===1320)return;if(k===1&&m===600)return;const o=document.createElement('option');o.value=m;o.textContent=tl(m);s.append(o)})}
+$('ct').onchange=()=>{$('cr').hidden=$('ct').value!=='range'};
+$('cd').min=today;
+function loadMore(){loadSettings();loadTeam();loadClosures()}
+async function loadSettings(){
+  try{
+    const s=await getDocs(collection(db,'settings'));let site={},pr={};
+    s.docs.forEach(d=>{if(d.id==='site')site=d.data();if(d.id==='prices'){try{pr=JSON.parse(d.data().json||'{}')}catch(e){}}});
+    $('so').value=site.offer||'';$('sr').value=site.review||'';
+    const off=String(site.off||'').split(',');sd.querySelectorAll('input').forEach(c=>{c.checked=off.includes(c.value)});
+    const pl=$('pl');pl.textContent='';
+    SN.forEach(n=>{const r=el('div','row'),i=document.createElement('input');i.type='text';i.maxLength=30;i.value=pr[n]||'';i.dataset.n=n;i.style.width='50%';r.append(el('span','',n),i);pl.append(r)});
+  }catch(x){}
+}
+$('ssv').onclick=async()=>{
+  const off=[...sd.querySelectorAll('input')].filter(c=>c.checked).map(c=>c.value).join(',');
+  try{await setDoc(doc(db,'settings','site'),{offer:$('so').value.trim(),review:$('sr').value.trim(),off});$('sst').textContent='تم الحفظ.'}
+  catch(x){$('sst').textContent='تعذّر الحفظ ('+(x.code||x.message)+')'}
+};
+$('psv').onclick=async()=>{
+  const o={};$('pl').querySelectorAll('input').forEach(i=>{if(i.value.trim())o[i.dataset.n]=i.value.trim()});
+  try{await setDoc(doc(db,'settings','prices'),{json:JSON.stringify(o)});$('pst').textContent='تم الحفظ.'}
+  catch(x){$('pst').textContent='تعذّر الحفظ ('+(x.code||x.message)+')'}
+};
+function crop(file,size){return new Promise((res,rej)=>{
+  const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{URL.revokeObjectURL(u);const c=document.createElement('canvas');c.width=c.height=size;
+    const s=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,size,size);
+    res(c.toDataURL('image/jpeg',0.8))};
+  im.onerror=()=>rej(new Error('تعذّر قراءة الصورة'));im.src=u})}
+$('tadd').onclick=async()=>{
+  const n=$('tn').value.trim(),f=$('tf').files[0],st=$('tst');
+  if(!n||!f){st.textContent='اكتب الاسم واختر صورة.';return}
+  try{const img=await crop(f,360);
+    await addDoc(collection(db,'team'),{name:n,role:$('tr').value.trim(),img,order:Date.now(),ts:serverTimestamp()});
+    $('tn').value='';$('tr').value='';$('tf').value='';st.textContent='تمت الإضافة.';loadTeam()}
+  catch(x){st.textContent='تعذّر الحفظ ('+(x.code||x.message)+')'}
+};
+async function loadTeam(){
+  try{const s=await getDocs(collection(db,'team'));const b=$('tl');b.textContent='';
+    s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0)).forEach(t=>{
+      const c=el('div','gi'),im=el('img');im.src=t.img;im.alt=t.name;
+      const bt=el('button','btn alt sm','حذف');
+      bt.onclick=async()=>{if(confirm('حذف '+t.name+'؟')){await deleteDoc(doc(db,'team',t.id));loadTeam()}};
+      c.append(im,el('b','',t.name+(t.role?' — '+t.role:'')),bt);b.append(c)});
+  }catch(x){}
+}
+$('cadd').onclick=async()=>{
+  const d=$('cd').value,st=$('cst');if(!d){st.textContent='اختر التاريخ.';return}
+  try{
+    if($('ct').value==='all'){await setDoc(doc(db,'slots','m_'+d+'_-1'),{day:d,tmin:-1,manual:true})}
+    else{const a=+$('cf').value,z=+$('cu').value;if(z<=a){st.textContent='وقت النهاية لازم يكون بعد البداية.';return}
+      for(let m=a;m<z;m+=30)await setDoc(doc(db,'slots','m_'+d+'_'+m),{day:d,tmin:m,manual:true})}
+    st.textContent='تم الإغلاق.';loadClosures();
+  }catch(x){st.textContent='تعذّر الحفظ ('+(x.code||x.message)+')'}
+};
+async function loadClosures(){
+  try{
+    const s=await getDocs(query(collection(db,'slots'),where('day','>=',today)));const g={};
+    s.docs.forEach(d=>{const v=d.data();if(!v.manual)return;(g[v.day]=g[v.day]||[]).push({id:d.id,m:v.tmin})});
+    const b=$('cl');b.textContent='';const ks=Object.keys(g).sort();
+    if(!ks.length){b.append(el('p','mute','ما في إغلاقات قادمة.'));return}
+    ks.forEach(k=>{const a=g[k],r=el('div','row'),all=a.some(x=>x.m<0),ms=a.map(x=>x.m).sort((p,q)=>p-q);
+      r.append(el('span','',k+' — '+(all?'يوم كامل':'من '+tl(ms[0])+' إلى '+tl(ms[ms.length-1]+30))));
+      const x=el('button','btn alt sm','إلغاء الإغلاق');
+      x.onclick=async()=>{for(const i of a)await deleteDoc(doc(db,'slots',i.id));loadClosures()};
+      r.append(x);b.append(r)});
+  }catch(x){}
 }
 }
 </script>
